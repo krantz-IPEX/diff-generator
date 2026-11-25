@@ -1,6 +1,6 @@
 const ComparisonTiming = {
     duration(timing) {
-        return timing.beforeHold + timing.afterHold + 2 * timing.transition;
+        return 2 * (timing.hold + timing.transition);
     },
 
     ease(progress, curve) {
@@ -13,12 +13,12 @@ const ComparisonTiming = {
     },
 
     amountAt(time, timing) {
-        if (time < timing.beforeHold) return 0;
-        time -= timing.beforeHold;
+        if (time < timing.hold) return 0;
+        time -= timing.hold;
         if (time < timing.transition) return this.ease(time / timing.transition, timing.curve);
         time -= timing.transition;
-        if (time < timing.afterHold) return 1;
-        time -= timing.afterHold;
+        if (time < timing.hold) return 1;
+        time -= timing.hold;
         if (time < timing.transition) {
             // Ease progress toward the old image, rather than playing forward easing backward.
             return 1 - this.ease(time / timing.transition, timing.curve);
@@ -28,7 +28,7 @@ const ComparisonTiming = {
 
     timeForAmount(amount, timing) {
         if (amount <= 0) return 0;
-        if (amount >= 1) return timing.beforeHold + timing.transition;
+        if (amount >= 1) return timing.hold + timing.transition;
         let progress;
         switch (timing.curve) {
             case "linear": progress = amount; break;
@@ -36,7 +36,7 @@ const ComparisonTiming = {
             case "ease-out": progress = 1 - Math.cbrt(1 - amount); break;
             default: throw new Error("Select a supported timing curve.");
         }
-        return timing.beforeHold + timing.transition * progress;
+        return timing.hold + timing.transition * progress;
     }
 };
 

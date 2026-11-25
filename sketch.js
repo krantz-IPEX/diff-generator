@@ -115,12 +115,12 @@ async function loadFile(file, side) {
 }
 
 function readTiming() {
-    const fields = ["hold-before", "hold-after", "transition-duration"];
+    const fields = ["hold-duration", "transition-duration"];
     const values = fields.map(id => ui[id].value === "" ? NaN : Number(ui[id].value));
     if (!values.every(value => Number.isFinite(value) && value >= 0)) {
-        throw new Error("Enter non-negative seconds for both holds and the transition duration.");
+        throw new Error("Enter non-negative seconds for the hold and transition durations.");
     }
-    const timing = { beforeHold: values[0], afterHold: values[1], transition: values[2], curve: ui["timing-curve"].value };
+    const timing = { hold: values[0], transition: values[1], curve: ui["timing-curve"].value };
     const duration = ComparisonTiming.duration(timing);
     if (duration < 0.5 || duration > 30) throw new Error("Total duration must be between 0.5 and 30 seconds.");
     ComparisonTiming.ease(0, timing.curve);
@@ -404,7 +404,7 @@ ui.play.addEventListener("click", () => {
     updatePlayback();
 });
 ui.timeline.addEventListener("input", () => { state.phase = Number(ui.timeline.value) / 1000; state.manualAmount = null; state.playing = false; updatePlayback(); });
-for (const id of ["hold-before", "hold-after", "transition-duration"]) ui[id].addEventListener("input", updateTiming);
+for (const id of ["hold-duration", "transition-duration"]) ui[id].addEventListener("input", updateTiming);
 ui["timing-curve"].addEventListener("change", updateTiming);
 ui.resolution.addEventListener("change", updateExportSize);
 for (const id of ["export-width", "export-height"]) ui[id].addEventListener("input", updateExportSize);

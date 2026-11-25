@@ -26,12 +26,13 @@ An internet connection is required to load CCapture; image processing stays loca
 Exports use a complete before-to-after-to-before cycle, independent of the
 current preview position. The preview divider handle is not exported.
 
-Set **Before hold**, **After hold**, and **Transition** in seconds. The cycle is:
+Set **Hold** and **Transition** in seconds. The same hold duration applies to
+both images. The cycle is:
 before hold → transition to after → after hold → transition to before.
 Transition duration applies equally to both directions. Total duration is
-calculated as `before hold + after hold + 2 × transition` and must be 0.5–30 seconds.
+calculated as `2 × (hold + transition)` and must be 0.5–30 seconds.
 Zero holds skip the pause; a zero transition makes an instantaneous cut.
-Defaults remain a three-second cycle: no holds and 1.5 seconds per transition.
+Defaults are 1 second per hold and 1.5 seconds per transition, for a five-second cycle.
 
 Choose **Linear**, **Ease-in-out** (sinusoidal), or **Ease-out** (cubic).
 The curve is applied to progress toward the destination in both directions:
@@ -40,7 +41,7 @@ image. Preview, timeline scrubbing, and export use the same timing settings.
 Dragging the preview directly adjusts the paused comparison, even with cuts.
 Invalid timing pauses playback and displays an error until corrected.
 
-Choose frame rate (10, 20, 24, 25, 30, 50, or 60 fps) and
+Choose frame rate (10, 20, 24, 25, 30, 50, or 60 fps; default **60 fps**) and
 resolution. Original resolution defaults to the **after image's dimensions**;
 HD presets preserve its aspect ratio, and custom dimensions allow a different
 output shape. Frame count is rounded to the nearest whole frame; holds and
