@@ -248,6 +248,14 @@ function setAmount(amount) {
     updatePlayback();
 }
 
+function comparisonFilename(beforeName, afterName) {
+    const before = Array.from(beforeName.replace(/\.[^.]+$/, ""));
+    const after = Array.from(afterName.replace(/\.[^.]+$/, ""));
+    let length = 0;
+    while (length < before.length && length < after.length && before[length] === after[length]) length++;
+    return length >= 5 ? `${before.slice(0, length).join("")}comparison` : "comparison";
+}
+
 async function exportAnimation() {
     if (state.exporting || state.loading > 0) return;
     const { width, height } = outputSize();
@@ -281,6 +289,7 @@ async function exportAnimation() {
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     const frames = Math.round(duration * fps);
+    const filename = comparisonFilename(state.before.name, state.after.name);
     state.exporting = true;
     const wasPlaying = state.playing;
     state.playing = false;
@@ -305,7 +314,7 @@ async function exportAnimation() {
                 configurable: true
             });
         }
-        capturer = new CCapture({ format: "webm", framerate: fps, quality: 90, name: "comparison" });
+        capturer = new CCapture({ format: "webm", framerate: fps, quality: 90, name: filename });
         started = true;
         capturer.start();
         let frame = 0;
@@ -334,7 +343,7 @@ async function exportAnimation() {
             captureFrame();
         });
         if (!(blob instanceof Blob) || !blob.size) throw new Error("The encoder returned an empty video.");
-        p5.prototype.downloadFile(new Blob([blob], { type: "video/webm" }), "comparison", "webm");
+        p5.prototype.downloadFile(new Blob([blob], { type: "video/webm" }), filename, "webm");
         status(`WebM downloaded · ${width} × ${height} · ${fps} fps · ${(frames / fps).toFixed(2)} seconds.`);
     } catch (error) {
         status(`Export failed: ${error instanceof Error ? error.message : String(error)}. Try a smaller resolution.`, true);

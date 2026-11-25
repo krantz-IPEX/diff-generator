@@ -48,7 +48,11 @@ output shape. Frame count is rounded to the nearest whole frame; holds and
 transitions are sampled at the selected frame rate.
 
 CCapture captures a fixed number of frames independently of rendering speed.
-The output is `comparison.webm`; looping is controlled by the playback app.
+The output filename uses the longest case-sensitive common prefix of the two
+input filenames, excluding their final file extensions. If that prefix has
+at least five characters, `comparison` is appended directly; otherwise the
+name is `comparison.webm`. For example, `diagram_old.png` and `diagram_new.jpg`
+produce `diagram_comparison.webm`. Looping is controlled by the playback app.
 Chrome or Edge is recommended because the encoder requires canvas WebP support.
 PowerPoint support for WebM varies; conversion to MP4 may be necessary.
 Source animation, if any, is treated as a static image. Export settings and
