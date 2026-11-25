@@ -1,5 +1,5 @@
 const ui = Object.fromEntries([...document.querySelectorAll("[id]")].map(element => [element.id, element]));
-const state = { before: null, after: null, mode: "slider", phase: 0.25, playing: false, exporting: false, loading: 0 };
+const state = { before: null, after: null, mode: "slider", phase: 0.25, playing: false, exporting: false, loading: 0, timing: null, manualAmount: null, lastAmount: 0.5 };
 const captions = {
     slider: "Drag the divider to reveal the change",
     fade: "Blend between your before and after",
@@ -114,8 +114,45 @@ async function loadFile(file, side) {
     }
 }
 
-function reveal(phase) {
-    return (1 - Math.cos(phase * Math.PI * 2)) / 2;
+function readTiming() {
+    const fields = ["hold-before", "hold-after", "transition-duration"];
+    const values = fields.map(id => ui[id].value === "" ? NaN : Number(ui[id].value));
+    if (!values.every(value => Number.isFinite(value) && value >= 0)) {
+        throw new Error("Enter non-negative seconds for both holds and the transition duration.");
+    }
+    const timing = { beforeHold: values[0], afterHold: values[1], transition: values[2], curve: ui["timing-curve"].value };
+    const duration = ComparisonTiming.duration(timing);
+    if (duration < 0.5 || duration > 30) throw new Error("Total duration must be between 0.5 and 30 seconds.");
+    ComparisonTiming.ease(0, timing.curve);
+    return timing;
+}
+
+function updateTiming() {
+    const wasInvalid = state.timing === null;
+    state.lastAmount = currentAmount();
+    try {
+        state.timing = readTiming();
+        if (state.manualAmount !== null) {
+            state.phase = ComparisonTiming.timeForAmount(state.manualAmount, state.timing) / ComparisonTiming.duration(state.timing);
+        }
+        ui["timing-summary"].textContent = `Total duration: ${ComparisonTiming.duration(state.timing).toFixed(2)} seconds`;
+        if (wasInvalid) status("Timing settings updated.");
+    } catch (error) {
+        state.timing = null;
+        state.playing = false;
+        ui["timing-summary"].textContent = error.message;
+        status(error.message, true);
+    }
+    updatePlayback();
+}
+
+function reveal(phase, timing = state.timing) {
+    return ComparisonTiming.amountAt(phase * ComparisonTiming.duration(timing), timing);
+}
+
+function currentAmount() {
+    if (state.manualAmount !== null) return state.manualAmount;
+    return state.timing ? reveal(state.phase) : state.lastAmount;
 }
 
 function drawLayer(ctx, source, label, width, height, alignRight = false) {
@@ -192,29 +229,37 @@ function resizePreview() {
 }
 
 function updatePlayback() {
-    const duration = Number(ui.duration.value);
+    const duration = state.timing ? ComparisonTiming.duration(state.timing) : null;
     ui.timeline.value = Math.round(state.phase * 1000);
-    ui["time-readout"].textContent = duration > 0 && Number.isFinite(duration) ? `${(state.phase * duration).toFixed(1)} / ${duration.toFixed(1)}s` : "Set duration";
-    ui["canvas-host"].setAttribute("aria-valuenow", String(Math.round(reveal(state.phase) * 100)));
+    ui["time-readout"].textContent = duration !== null ? `${(state.phase * duration).toFixed(2)} / ${duration.toFixed(2)}s` : "Invalid timing";
+    ui["canvas-host"].setAttribute("aria-valuenow", String(Math.round(currentAmount() * 100)));
     ui.play.textContent = state.playing ? "Ⅱ" : "▶";
     ui.play.setAttribute("aria-label", state.playing ? "Pause comparison" : "Play comparison");
 }
 
 function setAmount(amount) {
+    if (!state.timing) {
+        status("Correct the timing settings before adjusting the comparison.", true);
+        return;
+    }
     state.playing = false;
-    state.phase = Math.acos(1 - 2 * Math.max(0, Math.min(1, amount))) / (2 * Math.PI);
+    state.manualAmount = Math.max(0, Math.min(1, amount));
+    state.phase = ComparisonTiming.timeForAmount(state.manualAmount, state.timing) / ComparisonTiming.duration(state.timing);
     updatePlayback();
 }
 
 async function exportAnimation() {
     if (state.exporting || state.loading > 0) return;
     const { width, height } = outputSize();
-    const duration = Number(ui.duration.value);
-    const fps = Number(ui.fps.value);
-    if (!Number.isFinite(duration) || duration < 0.5 || duration > 30) {
-        status("Enter a duration between 0.5 and 30 seconds.", true);
+    let timing;
+    try {
+        timing = readTiming();
+    } catch (error) {
+        status(error.message, true);
         return;
     }
+    const duration = ComparisonTiming.duration(timing);
+    const fps = Number(ui.fps.value);
     if (![10, 20, 24, 25, 30, 50, 60].includes(fps)) {
         status("Select a supported frame rate.", true);
         return;
@@ -279,7 +324,7 @@ async function exportAnimation() {
                         capturer.save(resolve);
                         return;
                     }
-                    renderComparison(ctx, width, height, reveal(frame / frames), false);
+                    renderComparison(ctx, width, height, ComparisonTiming.amountAt(frame / fps, timing), false);
                     frame++;
                     status(`Capturing frame ${frame} of ${frames}…`);
                     requestAnimationFrame(captureFrame);
@@ -349,9 +394,18 @@ for (const button of document.querySelectorAll("[data-mode]")) {
         ui["mode-caption"].textContent = captions[state.mode];
     });
 }
-ui.play.addEventListener("click", () => { state.playing = !state.playing; updatePlayback(); });
-ui.timeline.addEventListener("input", () => { state.phase = Number(ui.timeline.value) / 1000; state.playing = false; updatePlayback(); });
-ui.duration.addEventListener("input", updatePlayback);
+ui.play.addEventListener("click", () => {
+    if (!state.timing) {
+        status("Correct the timing settings before playing the animation.", true);
+        return;
+    }
+    state.manualAmount = null;
+    state.playing = !state.playing;
+    updatePlayback();
+});
+ui.timeline.addEventListener("input", () => { state.phase = Number(ui.timeline.value) / 1000; state.manualAmount = null; state.playing = false; updatePlayback(); });
+for (const id of ["hold-before", "hold-after", "transition-duration"]) ui[id].addEventListener("input", updateTiming);
+ui["timing-curve"].addEventListener("change", updateTiming);
 ui.resolution.addEventListener("change", updateExportSize);
 for (const id of ["export-width", "export-height"]) ui[id].addEventListener("input", updateExportSize);
 ui.swap.addEventListener("click", () => {
@@ -376,10 +430,11 @@ host.addEventListener("keydown", event => {
     if (state.exporting) return;
     if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
         event.preventDefault();
-        setAmount(event.key === "Home" ? 0 : event.key === "End" ? 1 : reveal(state.phase) + (event.key === "ArrowLeft" ? -0.02 : 0.02));
+        setAmount(event.key === "Home" ? 0 : event.key === "End" ? 1 : currentAmount() + (event.key === "ArrowLeft" ? -0.02 : 0.02));
     }
 });
 
+updateTiming();
 resetDemo();
 preview = new p5(p => {
     p.setup = () => {
@@ -388,12 +443,13 @@ preview = new p5(p => {
         p.frameRate(30);
     };
     p.draw = () => {
-        const duration = Number(ui.duration.value);
-        if (state.playing && duration > 0) {
+        const duration = state.timing ? ComparisonTiming.duration(state.timing) : null;
+        if (state.playing && duration !== null) {
             state.phase = (state.phase + Math.min(p.deltaTime, 100) / (duration * 1000)) % 1;
             updatePlayback();
         }
-        renderComparison(p.drawingContext, p.width, p.height, reveal(state.phase), true);
+        state.lastAmount = currentAmount();
+        renderComparison(p.drawingContext, p.width, p.height, state.lastAmount, true);
     };
 });
 new ResizeObserver(resizePreview).observe(host);

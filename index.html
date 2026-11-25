@@ -44,8 +44,14 @@
                         <div class="label-grid"><label>Before<input id="label-before" type="text" value="Old" maxlength="80"></label><label>After<input id="label-after" type="text" value="New" maxlength="80"></label></div>
                         <p class="help">Labels are included in exports.</p>
                     </section>
-                    <section class="settings-section export-settings"><div class="section-title"><span class="step">03</span><h2>Export animation</h2></div>
-                        <div class="label-grid"><label>Duration <span class="unit">(seconds)</span><input id="duration" type="number" min="0.5" max="30" step="0.5" value="3"></label><label>Frame rate<select id="fps"><option value="10">10 fps</option><option value="20">20 fps</option><option value="24">24 fps</option><option value="25" selected>25 fps</option><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></label></div>
+                    <section class="settings-section"><div class="section-title"><span class="step">03</span><h2>Animation timing</h2></div>
+                        <div class="label-grid"><label>Before hold <span class="unit">(seconds)</span><input id="hold-before" type="number" min="0" max="30" step="0.1" value="0"></label><label>After hold <span class="unit">(seconds)</span><input id="hold-after" type="number" min="0" max="30" step="0.1" value="0"></label></div>
+                        <div class="label-grid custom-size"><label>Transition <span class="unit">(seconds)</span><input id="transition-duration" type="number" min="0" max="15" step="0.1" value="1.5"></label><label>Timing curve<select id="timing-curve"><option value="linear">Linear</option><option value="ease-in-out" selected>Ease-in-out</option><option value="ease-out">Ease-out</option></select></label></div>
+                        <p class="help">Transition duration applies to each direction. Easing is applied toward the destination image.</p>
+                        <p class="help" id="timing-summary" aria-live="polite">Total duration: 3.00 seconds</p>
+                    </section>
+                    <section class="settings-section export-settings"><div class="section-title"><span class="step">04</span><h2>Export animation</h2></div>
+                        <label>Frame rate<select id="fps"><option value="10">10 fps</option><option value="20">20 fps</option><option value="24">24 fps</option><option value="25" selected>25 fps</option><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></label>
                         <label class="resolution-label">Resolution<select id="resolution"><option value="source">Original · after image</option><option value="1280">HD · 1280 px wide</option><option value="1920">Full HD · 1920 px wide</option><option value="custom">Custom dimensions</option></select></label>
                         <div class="label-grid custom-size" id="custom-size" hidden><label>Width<input id="export-width" type="number" min="1" max="4096" value="800"></label><label>Height<input id="export-height" type="number" min="1" max="4096" value="520"></label></div>
                         <div class="export-summary"><span class="format-badge">WebM</span><span><strong id="export-size">800 × 520 px</strong><small>One before-after-before cycle</small></span></div>
@@ -57,6 +63,7 @@
             </aside>
         </div>
     </main>
+    <script src="js/timing.js"></script>
     <script src="sketch.js"></script>
 </body>
 </html>

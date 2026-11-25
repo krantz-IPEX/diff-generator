@@ -26,10 +26,25 @@ An internet connection is required to load CCapture; image processing stays loca
 Exports use a complete before-to-after-to-before cycle, independent of the
 current preview position. The preview divider handle is not exported.
 
-Choose duration (0.5–30 seconds), frame rate (10, 20, 24, 25, 30, 50, or 60 fps), and
+Set **Before hold**, **After hold**, and **Transition** in seconds. The cycle is:
+before hold → transition to after → after hold → transition to before.
+Transition duration applies equally to both directions. Total duration is
+calculated as `before hold + after hold + 2 × transition` and must be 0.5–30 seconds.
+Zero holds skip the pause; a zero transition makes an instantaneous cut.
+Defaults remain a three-second cycle: no holds and 1.5 seconds per transition.
+
+Choose **Linear**, **Ease-in-out** (sinusoidal), or **Ease-out** (cubic).
+The curve is applied to progress toward the destination in both directions:
+ease-out moves quickly at the start and slows down into either the new or old
+image. Preview, timeline scrubbing, and export use the same timing settings.
+Dragging the preview directly adjusts the paused comparison, even with cuts.
+Invalid timing pauses playback and displays an error until corrected.
+
+Choose frame rate (10, 20, 24, 25, 30, 50, or 60 fps) and
 resolution. Original resolution defaults to the **after image's dimensions**;
 HD presets preserve its aspect ratio, and custom dimensions allow a different
-output shape. Frame count is rounded to the nearest whole frame.
+output shape. Frame count is rounded to the nearest whole frame; holds and
+transitions are sampled at the selected frame rate.
 
 CCapture captures a fixed number of frames independently of rendering speed.
 The output is `comparison.webm`; looping is controlled by the playback app.
@@ -66,3 +81,7 @@ npx http-server
 ## Resources
 
 - [p5.js Reference](https://p5js.org/reference/)
+
+## Tests
+
+Run the timing tests with Node.js: `node --test tests/timing.test.js`.
