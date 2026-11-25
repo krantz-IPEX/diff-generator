@@ -3,18 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Image Shift - Image comparison studio</title>
+    <title>Image comparison</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="js/p5.js"></script>
+    <script src="https://unpkg.com/ccapture.js@1.1.0/build/CCapture.all.min.js"></script>
     
 </head>
 <body>
-    <header class="topbar">
-        <a class="brand" href="./index.html"><span class="brand-icon">◧</span> image<span>shift</span><span class="brand-tag">STUDIO</span></a>
-        <span class="local-badge"><i></i> All processing stays in your browser</span>
-    </header>
     <main>
-        <div class="page-heading"><div><p class="eyebrow">A LITTLE CHANGE. A BIG DIFFERENCE.</p><h1>See the difference.</h1><p class="subtitle">Two images. One story. Make your changes stand out.</p></div><button id="reset-demo" class="text-button">Try the demo <span aria-hidden="true">↗</span></button></div>
+        <div class="page-heading"><h1>Image comparison</h1><button id="reset-demo" class="text-button">Load demo images</button></div>
         <div class="studio">
             <section class="workspace" aria-label="Image comparison">
                 <div class="source-grid">
@@ -45,22 +42,20 @@
                     </section>
                     <section class="settings-section"><div class="section-title"><span class="step">02</span><h2>Image labels</h2><label class="toggle-label"><input id="show-labels" type="checkbox" checked><span>Show</span></label></div>
                         <div class="label-grid"><label>Before<input id="label-before" type="text" value="Old" maxlength="80"></label><label>After<input id="label-after" type="text" value="New" maxlength="80"></label></div>
-                        <p class="help">Labels travel with their image, including in exports.</p>
+                        <p class="help">Labels are included in exports.</p>
                     </section>
                     <section class="settings-section export-settings"><div class="section-title"><span class="step">03</span><h2>Export animation</h2></div>
-                        <div class="label-grid"><label>Duration <span class="unit">(seconds)</span><input id="duration" type="number" min="0.5" max="30" step="0.5" value="3"></label><label>Frame rate<select id="fps"><option value="10">10 fps</option><option value="20">20 fps</option><option value="25" selected>25 fps</option><option value="50">50 fps</option></select></label></div>
+                        <div class="label-grid"><label>Duration <span class="unit">(seconds)</span><input id="duration" type="number" min="0.5" max="30" step="0.5" value="3"></label><label>Frame rate<select id="fps"><option value="10">10 fps</option><option value="20">20 fps</option><option value="24">24 fps</option><option value="25" selected>25 fps</option><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></label></div>
                         <label class="resolution-label">Resolution<select id="resolution"><option value="source">Original · after image</option><option value="1280">HD · 1280 px wide</option><option value="1920">Full HD · 1920 px wide</option><option value="custom">Custom dimensions</option></select></label>
                         <div class="label-grid custom-size" id="custom-size" hidden><label>Width<input id="export-width" type="number" min="1" max="4096" value="800"></label><label>Height<input id="export-height" type="number" min="1" max="4096" value="520"></label></div>
-                        <div class="export-summary"><span class="format-badge">GIF</span><span><strong id="export-size">800 × 520 px</strong><small>Loops seamlessly · presentation-ready</small></span></div>
-                        <p class="help">GIF supports up to 50 fps here. Playback speed depends on your presentation app.</p>
+                        <div class="export-summary"><span class="format-badge">WebM</span><span><strong id="export-size">800 × 520 px</strong><small>One before-after-before cycle</small></span></div>
+                        <p class="help">WebM export requires browser WebP support (Chrome or Edge recommended). Presentation apps may require conversion to MP4.</p>
                     </section>
                 </fieldset>
                 <button id="export" class="export-button"><span aria-hidden="true">↓</span> Export animation</button>
-                <p id="status" role="status" aria-live="polite">No uploads. No account. Just your images.</p>
-                <div id="gif-progress" aria-live="polite"></div>
+                <p id="status" role="status" aria-live="polite">Images are processed locally.</p>
             </aside>
         </div>
-        <footer><span>Made for the moments between before and after.</span><span>PRIVATE BY DESIGN <span aria-hidden="true">✦</span></span></footer>
     </main>
     <script src="sketch.js"></script>
 </body>

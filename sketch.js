@@ -3,9 +3,9 @@ const state = { before: null, after: null, mode: "slider", phase: 0.25, playing:
 const captions = {
     slider: "Drag the divider to reveal the change",
     fade: "Blend between your before and after",
-    iris: "A new perspective, expanding from the center",
-    blinds: "Reveal the change, one strip at a time",
-    tiles: "Watch the pieces fall into place"
+    iris: "Circular reveal from the center",
+    blinds: "Horizontal strip reveal",
+    tiles: "Tile-based reveal"
 };
 let preview;
 const loadVersions = { before: 0, after: 0 };
@@ -22,14 +22,6 @@ function demoImage(isAfter) {
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = isAfter ? "#e8ede2" : "#ebddd0";
     ctx.fillRect(0, 0, 800, 520);
-    ctx.fillStyle = isAfter ? "#4b6550" : "#8e6652";
-    ctx.font = "12px sans-serif";
-    ctx.fillText("FIELD NOTES / VOL. 024", 54, 77);
-    ctx.fillText(isAfter ? "A FRESH PERSPECTIVE" : "WHERE WE BEGAN", 54, 101);
-    ctx.font = "bold 64px Georgia";
-    ctx.fillText(isAfter ? "A little closer" : "A little further", 50, 174);
-    ctx.font = "italic 62px Georgia";
-    ctx.fillText("to nature.", 50, 239);
     ctx.fillStyle = isAfter ? "#d5b85d" : "#bc8567";
     ctx.beginPath();
     ctx.arc(isAfter ? 627 : 647, isAfter ? 160 : 182, 66, 0, Math.PI * 2);
@@ -51,11 +43,7 @@ function demoImage(isAfter) {
     ctx.moveTo(516, 520);
     ctx.bezierCurveTo(380, 441, 703, 426, 600, 348);
     ctx.stroke();
-    ctx.fillStyle = "#ffffffb8";
-    ctx.font = "10px sans-serif";
-    ctx.fillText("SLOW DOWN. LOOK AROUND.", 54, 478);
-    ctx.fillText(isAfter ? "02 — REIMAGINED" : "01 — ORIGINAL", 667, 478);
-    return { image: canvas, width: 800, height: 520, name: isAfter ? "Nature · reimagined (demo)" : "Nature · original (demo)" };
+    return { image: canvas, width: 800, height: 520, name: isAfter ? "After (demo)" : "Before (demo)" };
 }
 
 function resetDemo() {
@@ -65,7 +53,7 @@ function resetDemo() {
     state.before = demoImage(false);
     state.after = demoImage(true);
     updateSources();
-    status("Demo images loaded. Drop your own to make it yours.");
+    status("Demo images loaded.");
 }
 
 function outputSize() {
@@ -130,7 +118,7 @@ function reveal(phase) {
     return (1 - Math.cos(phase * Math.PI * 2)) / 2;
 }
 
-function drawLayer(ctx, source, label, width, height, labelLeft = width * 0.025) {
+function drawLayer(ctx, source, label, width, height, alignRight = false) {
     const scale = Math.min(width / source.width, height / source.height);
     const w = source.width * scale;
     const h = source.height * scale;
@@ -142,8 +130,9 @@ function drawLayer(ctx, source, label, width, height, labelLeft = width * 0.025)
     const pad = font * 0.65;
     const margin = width * 0.025;
     ctx.font = `600 ${font}px system-ui, sans-serif`;
-    const maxWidth = Math.max(1, width - labelLeft - margin - pad * 2);
+    const maxWidth = Math.max(1, width - margin * 2 - pad * 2);
     const labelWidth = Math.min(ctx.measureText(label).width, maxWidth);
+    const labelLeft = alignRight ? width - margin - labelWidth - pad * 2 : margin;
     ctx.fillStyle = "#ffffffeb";
     ctx.beginPath();
     ctx.roundRect(labelLeft, margin, labelWidth + pad * 2, font + pad * 2, font * 0.3);
@@ -173,7 +162,7 @@ function renderComparison(ctx, width, height, amount, decoration) {
     }
     if (mode === "fade") ctx.globalAlpha = amount;
     else ctx.clip();
-    drawLayer(ctx, state.after, ui["label-after"].value, width, height, mode === "slider" ? divider + width * 0.025 : width * 0.025);
+    drawLayer(ctx, state.after, ui["label-after"].value, width, height, mode === "slider");
     ctx.restore();
     if (decoration && mode === "slider") {
         const x = divider;
@@ -217,7 +206,7 @@ function setAmount(amount) {
     updatePlayback();
 }
 
-async function exportGif() {
+async function exportAnimation() {
     if (state.exporting || state.loading > 0) return;
     const { width, height } = outputSize();
     const duration = Number(ui.duration.value);
@@ -226,62 +215,99 @@ async function exportGif() {
         status("Enter a duration between 0.5 and 30 seconds.", true);
         return;
     }
+    if (![10, 20, 24, 25, 30, 50, 60].includes(fps)) {
+        status("Select a supported frame rate.", true);
+        return;
+    }
     if (![width, height].every(value => Number.isInteger(value) && value >= 1 && value <= 4096)) {
         status("Export width and height must be whole numbers between 1 and 4096.", true);
         return;
     }
-    const frames = Math.round(duration * fps);
-    // p5's GIF encoder buffers RGBA frames; bound memory before allocating them.
-    if (width * height * frames > 64000000) {
-        status("This export is too large for safe in-browser GIF encoding. Reduce resolution, duration, or frame rate (limit: 64 million total frame pixels).", true);
+    if (typeof CCapture !== "function") {
+        status("CCapture could not be loaded. Check your connection and reload the page.", true);
         return;
     }
+    const canvas = document.createElement("canvas");
+    if (!canvas.toDataURL("image/webp").startsWith("data:image/webp")) {
+        status("This browser cannot encode WebM through CCapture. Use Chrome or Edge.", true);
+        return;
+    }
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    const frames = Math.round(duration * fps);
     state.exporting = true;
     const wasPlaying = state.playing;
     state.playing = false;
     ui["settings-fields"].disabled = true;
     for (const id of ["export", "play", "swap", "reset-demo", "upload-before", "upload-after", "timeline"]) ui[id].disabled = true;
     ui["export"].textContent = "Preparing animation…";
-    status("Keep this tab open while your GIF is being created.");
+    status("Keep this tab open while the WebM is being created.");
     updatePlayback();
-    let renderer;
+    preview.noLoop();
+    let capturer;
+    let started = false;
+    let active = true;
+    let onRejection;
+    const mediaAccessors = [HTMLVideoElement.prototype, HTMLAudioElement.prototype].map(prototype => ({
+        prototype, descriptor: Object.getOwnPropertyDescriptor(prototype, "currentTime")
+    }));
     try {
-        let frame = 0;
-        let ready = false;
-        await new Promise((resolve, reject) => {
-            renderer = new p5(p => {
-                p.setup = () => {
-                    try {
-                        p.pixelDensity(1);
-                        const canvas = p.createCanvas(width, height);
-                        canvas.hide();
-                        p.frameRate(fps);
-                        p.noLoop();
-                    } catch (error) { reject(error); }
-                };
-                p.draw = () => {
-                    renderComparison(p.drawingContext, width, height, reveal(frame / frames), false);
-                    if (!ready) {
-                        ready = true;
-                        resolve();
-                    } else frame++;
-                };
+        // CCapture 1.1 replaces these accessors but does not restore them on stop.
+        for (const { prototype, descriptor } of mediaAccessors) {
+            Object.defineProperty(prototype, "currentTime", {
+                ...(descriptor || Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime")),
+                configurable: true
             });
+        }
+        capturer = new CCapture({ format: "webm", framerate: fps, quality: 90, name: "comparison" });
+        started = true;
+        capturer.start();
+        let frame = 0;
+        const blob = await new Promise((resolve, reject) => {
+            // The legacy save API exposes a success callback, but no rejection callback.
+            onRejection = event => reject(event.reason);
+            window.addEventListener("unhandledrejection", onRejection);
+            const captureFrame = () => {
+                if (!active) return;
+                try {
+                    if (frame === frames) {
+                        active = false;
+                        capturer.stop();
+                        started = false;
+                        status("Finalizing WebM…");
+                        capturer.save(resolve);
+                        return;
+                    }
+                    renderComparison(ctx, width, height, reveal(frame / frames), false);
+                    frame++;
+                    status(`Capturing frame ${frame} of ${frames}…`);
+                    requestAnimationFrame(captureFrame);
+                    capturer.capture(canvas);
+                } catch (error) { reject(error); }
+            };
+            captureFrame();
         });
-        // saveGif redraws exact frames offline, so encoding speed never affects animation timing.
-        await renderer.saveGif("image-shift", frames, { units: "frames", silent: false, notificationID: "gif-progress" });
-        status(`GIF downloaded · ${width} × ${height} · ${fps} fps · ${(frames / fps).toFixed(2)} seconds.`);
+        if (!(blob instanceof Blob) || !blob.size) throw new Error("The encoder returned an empty video.");
+        p5.prototype.downloadFile(new Blob([blob], { type: "video/webm" }), "comparison", "webm");
+        status(`WebM downloaded · ${width} × ${height} · ${fps} fps · ${(frames / fps).toFixed(2)} seconds.`);
     } catch (error) {
-        status(`Export failed: ${error.message}. Try a smaller resolution.`, true);
+        status(`Export failed: ${error instanceof Error ? error.message : String(error)}. Try a smaller resolution.`, true);
     } finally {
-        if (renderer) renderer.remove();
+        active = false;
+        if (onRejection) window.removeEventListener("unhandledrejection", onRejection);
+        if (started) capturer.stop();
+        for (const { prototype, descriptor } of mediaAccessors) {
+            if (descriptor) Object.defineProperty(prototype, "currentTime", descriptor);
+            else delete prototype.currentTime;
+        }
         state.exporting = false;
         state.playing = wasPlaying;
         ui["settings-fields"].disabled = false;
         for (const id of ["export", "play", "swap", "reset-demo", "upload-before", "upload-after", "timeline"]) ui[id].disabled = false;
         ui["export"].innerHTML = '<span aria-hidden="true">↓</span> Export animation';
-        document.getElementById("gif-progress")?.remove();
         updatePlayback();
+        preview.loop();
     }
 }
 
@@ -336,7 +362,7 @@ ui.swap.addEventListener("click", () => {
     updateSources();
 });
 ui["reset-demo"].addEventListener("click", resetDemo);
-ui.export.addEventListener("click", exportGif);
+ui.export.addEventListener("click", exportAnimation);
 const host = ui["canvas-host"];
 host.addEventListener("pointerdown", event => {
     if (state.exporting) return;
