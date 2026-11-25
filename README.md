@@ -18,6 +18,9 @@ remote fonts, or uploads to a server are required.
 - Different source dimensions display a warning, not an error. Images fit inside
   the after image's aspect ratio without stretching; unused space is neutral.
 - Swap exchanges both images and their labels.
+- Enter optional **Lower-left caption** text for a fixed label over the comparison.
+  It is included in every comparison mode and in exports, independently of the
+  before/after label toggle. Leave it empty to hide it.
 
 ## Export
 
@@ -57,6 +60,9 @@ Chrome or Edge is recommended because the encoder requires canvas WebP support.
 PowerPoint support for WebM varies; conversion to MP4 may be necessary.
 Source animation, if any, is treated as a static image. Export settings and
 uploads are locked while encoding.
+An export overlay shows the captured-frame count and progress bar. At 100%,
+all frames have been captured; the overlay stays open while WebM finalization
+finishes, then closes on download or error. It is not included in the video.
 
 Export dimensions are limited to 4096 pixels per side. The GIF-specific raw
 frame buffering limit no longer applies: CCapture encodes frames into WebM

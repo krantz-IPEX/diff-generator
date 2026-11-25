@@ -42,6 +42,7 @@
                     </section>
                     <section class="settings-section"><div class="section-title"><span class="step">02</span><h2>Image labels</h2><label class="toggle-label"><input id="show-labels" type="checkbox" checked><span>Show</span></label></div>
                         <div class="label-grid"><label>Before<input id="label-before" type="text" value="Old" maxlength="80"></label><label>After<input id="label-after" type="text" value="New" maxlength="80"></label></div>
+                        <label class="resolution-label">Lower-left caption<input id="label-caption" type="text" maxlength="200" placeholder="Optional custom text"></label>
                         <p class="help">Labels are included in exports.</p>
                     </section>
                     <section class="settings-section"><div class="section-title"><span class="step">03</span><h2>Animation timing</h2></div>
@@ -63,6 +64,16 @@
             </aside>
         </div>
     </main>
+    <dialog id="export-progress" aria-labelledby="export-progress-title" aria-describedby="export-progress-stage" tabindex="-1">
+        <div class="progress-icon" aria-hidden="true">↓</div>
+        <h2 id="export-progress-title">Exporting animation</h2>
+        <p id="export-progress-stage" role="status" aria-live="polite">Preparing video…</p>
+        <p id="export-progress-filename"></p>
+        <div class="progress-heading"><span>Frames captured</span><strong id="export-progress-percent">0%</strong></div>
+        <progress id="export-progress-bar" max="100" value="0" aria-label="Frames captured">0%</progress>
+        <p id="export-progress-detail">Preparing frames</p>
+        <p class="help">Keep this tab open until the download finishes.</p>
+    </dialog>
     <script src="js/timing.js"></script>
     <script src="sketch.js"></script>
 </body>

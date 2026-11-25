@@ -162,7 +162,12 @@ function drawLayer(ctx, source, label, width, height, alignRight = false) {
     ctx.fillStyle = "#eeeef0";
     ctx.fillRect(0, 0, width, height);
     ctx.drawImage(source.image, (width - w) / 2, (height - h) / 2, w, h);
-    if (!ui["show-labels"].checked || !label) return;
+    if (ui["show-labels"].checked) drawLabel(ctx, label, width, height, alignRight);
+}
+
+function drawLabel(ctx, label, width, height, alignRight = false, alignBottom = false) {
+    if (!label) return;
+    ctx.save();
     const font = Math.max(10, width * 0.021);
     const pad = font * 0.65;
     const margin = width * 0.025;
@@ -170,13 +175,16 @@ function drawLayer(ctx, source, label, width, height, alignRight = false) {
     const maxWidth = Math.max(1, width - margin * 2 - pad * 2);
     const labelWidth = Math.min(ctx.measureText(label).width, maxWidth);
     const labelLeft = alignRight ? width - margin - labelWidth - pad * 2 : margin;
+    const labelTop = alignBottom ? height - margin - font - pad * 2 : margin;
     ctx.fillStyle = "#ffffffeb";
     ctx.beginPath();
-    ctx.roundRect(labelLeft, margin, labelWidth + pad * 2, font + pad * 2, font * 0.3);
+    ctx.roundRect(labelLeft, labelTop, labelWidth + pad * 2, font + pad * 2, font * 0.3);
     ctx.fill();
     ctx.fillStyle = "#30313a";
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, labelLeft + pad, margin + pad + font / 2, maxWidth);
+    ctx.fillText(label, labelLeft + pad, labelTop + pad + font / 2, maxWidth);
+    ctx.restore();
 }
 
 function renderComparison(ctx, width, height, amount, decoration) {
@@ -219,6 +227,7 @@ function renderComparison(ctx, width, height, amount, decoration) {
         ctx.textBaseline = "middle";
         ctx.fillText("‹ ›", x, height / 2);
     }
+    drawLabel(ctx, ui["label-caption"].value, width, height, false, true);
     ctx.restore();
 }
 
@@ -256,6 +265,15 @@ function comparisonFilename(beforeName, afterName) {
     return length >= 5 ? `${before.slice(0, length).join("")}comparison` : "comparison";
 }
 
+function updateExportProgress(frame, total, stage) {
+    const percent = Math.floor(frame / total * 100);
+    ui["export-progress-bar"].value = percent;
+    ui["export-progress-bar"].textContent = `${percent}%`;
+    ui["export-progress-percent"].textContent = `${percent}%`;
+    ui["export-progress-detail"].textContent = `${frame} of ${total} frames`;
+    if (ui["export-progress-stage"].textContent !== stage) ui["export-progress-stage"].textContent = stage;
+}
+
 async function exportAnimation() {
     if (state.exporting || state.loading > 0) return;
     const { width, height } = outputSize();
@@ -290,6 +308,7 @@ async function exportAnimation() {
     const ctx = canvas.getContext("2d");
     const frames = Math.round(duration * fps);
     const filename = comparisonFilename(state.before.name, state.after.name);
+    const previousFocus = document.activeElement;
     state.exporting = true;
     const wasPlaying = state.playing;
     state.playing = false;
@@ -307,6 +326,9 @@ async function exportAnimation() {
         prototype, descriptor: Object.getOwnPropertyDescriptor(prototype, "currentTime")
     }));
     try {
+        ui["export-progress-filename"].textContent = `${filename}.webm`;
+        updateExportProgress(0, frames, "Preparing video…");
+        ui["export-progress"].showModal();
         // CCapture 1.1 replaces these accessors but does not restore them on stop.
         for (const { prototype, descriptor } of mediaAccessors) {
             Object.defineProperty(prototype, "currentTime", {
@@ -330,14 +352,16 @@ async function exportAnimation() {
                         capturer.stop();
                         started = false;
                         status("Finalizing WebM…");
+                        updateExportProgress(frames, frames, "All frames captured. Finalizing WebM…");
                         capturer.save(resolve);
                         return;
                     }
                     renderComparison(ctx, width, height, ComparisonTiming.amountAt(frame / fps, timing), false);
                     frame++;
-                    status(`Capturing frame ${frame} of ${frames}…`);
                     requestAnimationFrame(captureFrame);
                     capturer.capture(canvas);
+                    updateExportProgress(frame, frames, "Capturing frames…");
+                    status(`Capturing frame ${frame} of ${frames}…`);
                 } catch (error) { reject(error); }
             };
             captureFrame();
@@ -360,8 +384,10 @@ async function exportAnimation() {
         ui["settings-fields"].disabled = false;
         for (const id of ["export", "play", "swap", "reset-demo", "upload-before", "upload-after", "timeline"]) ui[id].disabled = false;
         ui["export"].innerHTML = '<span aria-hidden="true">↓</span> Export animation';
+        if (ui["export-progress"].open) ui["export-progress"].close();
         updatePlayback();
         preview.loop();
+        if (previousFocus instanceof HTMLElement) previousFocus.focus();
     }
 }
 
@@ -426,6 +452,9 @@ ui.swap.addEventListener("click", () => {
 });
 ui["reset-demo"].addEventListener("click", resetDemo);
 ui.export.addEventListener("click", exportAnimation);
+ui["export-progress"].addEventListener("cancel", event => {
+    if (state.exporting) event.preventDefault();
+});
 const host = ui["canvas-host"];
 host.addEventListener("pointerdown", event => {
     if (state.exporting) return;
